@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LeastPriv Desk — Browser-Local Cloud, Docker &amp; Firewall Security Workbench</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img src="favicon.svg" alt="" width="34" height="34">
+        <div>
+          <h1>LeastPriv Desk</h1>
+          <p class="subtitle">Browser-local IAM, Docker Compose &amp; Firewall hardening workbench</p>
+        </div>
+      </div>
+      <nav class="topbar-nav" aria-label="Primary">
+        <a href="#workbench">Workbench</a>
+        <a href="#scope-facts">Scope &amp; Airlock</a>
+        <a href="#assistant" class="nav-cta">AI Security Assistant</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero" aria-label="Overview">
+      <div class="hero-copy">
+        <div class="pill-row">
+          <span class="pill pill-blue">Zero-Key Deterministic Engine</span>
+          <span class="pill pill-teal">Browser-Local Secret Airlock</span>
+          <span class="pill pill-slate">Open Agentic Web MVP 0.3</span>
+        </div>
+        <h2>Audit cloud &amp; container configs without uploading production secrets.</h2>
+        <p id="hero-summary">
+          Paste an AWS/OCI IAM policy JSON, Docker Compose YAML, or Firewall Security Group.
+          Deterministic CIS/OWASP checks run locally in your browser with zero API key, while the Airlock strips account IDs, public IPs, emails, and secrets before the optional AI assistant sees your findings.
+        </p>
+      </div>
+      <div class="score-cards" aria-label="Current risk summary">
+        <div class="metric-card">
+          <span class="metric-label">Current Risk</span>
+          <strong id="metric-risk-score" class="metric-value">--</strong>
+          <span id="metric-risk-grade" class="metric-sub">Ready</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Staged Patch Risk</span>
+          <strong id="metric-staged-score" class="metric-value metric-good">--</strong>
+          <span id="metric-staged-delta" class="metric-sub">No patch staged</span>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Airlock Masked</span>
+          <strong id="metric-redacted" class="metric-value metric-teal">0</strong>
+          <span id="metric-airlock-mode" class="metric-sub">Airlock ON</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="workbench" class="workbench" aria-label="Security Audit Workbench">
+      <!-- Left pane: Input, presets, Airlock -->
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>1. Configuration Input</h3>
+            <p class="muted">Pick a domain or load a realistic vulnerable preset.</p>
+          </div>
+          <label class="field-inline" for="domain-select">
+            <span>Domain</span>
+            <select id="domain-select">
+              <option value="iam">Cloud IAM Policy (JSON)</option>
+              <option value="docker">Docker Compose (YAML)</option>
+              <option value="firewall">Firewall / Security Group</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="preset-bar" aria-label="Demo presets">
+          <span class="preset-caption">Presets:</span>
+          <button type="button" id="preset-aws_iam_overbroad" class="btn-chip" data-preset="aws_iam_overbroad">AWS IAM Over-Broad</button>
+          <button type="button" id="preset-docker_compose_prod_leak" class="btn-chip" data-preset="docker_compose_prod_leak">Docker Privileged + DB</button>
+          <button type="button" id="preset-cloud_firewall_exposed" class="btn-chip" data-preset="cloud_firewall_exposed">Security Group Exposed</button>
+          <button type="button" id="preset-oci_caddy_stack" class="btn-chip" data-preset="oci_caddy_stack">OCI Caddy + n8n</button>
+        </div>
+
+        <label class="sr-only" for="config-input">Configuration text</label>
+        <textarea id="config-input" class="code-editor" rows="16" spellcheck="false" placeholder="Paste IAM policy JSON, docker-compose.yml, or Security Group JSON / UFW rules..."></textarea>
+
+        <div class="toolbar">
+          <label class="checkbox-label" for="airlock-toggle">
+            <input type="checkbox" id="airlock-toggle" checked>
+            <span><strong>Airlock Redaction</strong> (mask Account IDs, Public IPs, Secrets &amp; Emails before agents read)</span>
+          </label>
+          <button type="button" id="run-audit-btn" class="btn-primary">Run Local Audit</button>
+        </div>
+
+        <p id="audit-error" class="inline-error" role="alert" hidden></p>
+
+        <div class="airlock-box" aria-live="polite">
+          <div class="airlock-head">
+            <strong>Privacy Airlock Monitor</strong>
+            <span id="airlock-badge" class="badge badge-teal">Active</span>
+          </div>
+          <p id="airlock-summary" class="muted">No sensitive tokens detected yet.</p>
+          <ul id="airlock-list" class="token-list"></ul>
+        </div>
+      </div>
+
+      <!-- Right pane: Findings, Staged Diff, Finalize -->
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h3>2. Deterministic Findings &amp; Hardened Patch</h3>
+            <p class="muted" id="findings-summary">Loading audit...</p>
+          </div>
+          <div class="sev-pills">
+            <span class="sev-pill sev-critical">CRIT <strong id="count-critical">0</strong></span>
+            <span class="sev-pill sev-high">HIGH <strong id="count-high">0</strong></span>
+            <span class="sev-pill sev-medium">MED <strong id="count-medium">0</strong></span>
+            <span class="sev-pill sev-low">LOW <strong id="count-low">0</strong></span>
+          </div>
+        </div>
+
+        <ul id="findings-list" class="findings-list"></ul>
+
+        <div class="diff-section">
+          <div class="diff-head">
+            <div>
+              <h4>Staged Hardened Patch (<span id="staged-patch-label">None</span>)</h4>
+              <p class="muted">Re-audited deterministically in your browser before release.</p>
+            </div>
+            <div class="diff-actions">
+              <button type="button" id="stage-auto-btn" class="btn-secondary">Reset to Auto-Hardened</button>
+              <button type="button" id="copy-hardened-btn" class="btn-secondary">Copy Patch</button>
+            </div>
+          </div>
+          <pre id="diff-viewer" class="diff-viewer" aria-label="Unified hardening diff"></pre>
+        </div>
+
+        <form id="approve-form" class="approve-box" novalidate>
+          <h4>3. Approve &amp; Sign Hardened Bundle (Irreversible)</h4>
+          <p class="muted">Locks a SHA-256 audit receipt for the currently staged patch. AI agents always ask you to confirm before running this step.</p>
+          <div class="form-grid">
+            <label for="bundle-label">
+              <span>Bundle label</span>
+              <input id="bundle-label" type="text" maxlength="64" placeholder="e.g. prod-iam-hardened-v1" required>
+            </label>
+            <label for="reviewer-name">
+              <span>Reviewer name</span>
+              <input id="reviewer-name" type="text" maxlength="64" placeholder="e.g. Haechan" required>
+            </label>
+          </div>
+          <p id="approve-error" class="inline-error" role="alert" hidden></p>
+          <div class="approve-actions">
+            <button type="submit" id="approve-submit" class="btn-primary">Approve &amp; Sign Bundle</button>
+            <span id="workspace-version-badge" class="muted">Workspace v0</span>
+          </div>
+        </form>
+
+        <div class="receipts-box">
+          <div class="receipts-head">
+            <h4>Signed Local Audit Receipts (<span id="receipt-count">0</span>)</h4>
+            <button type="button" id="download-latest-btn" class="btn-secondary" disabled>Download Latest JSON</button>
+          </div>
+          <ul id="receipts-list" class="receipts-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="scope-facts" class="facts-grid" aria-label="Scope and interoperability facts">
+      <div class="fact-card">
+        <h3>What LeastPriv Desk Checks</h3>
+        <p id="fact-supported">
+          24 deterministic CIS/OWASP rules covering Cloud IAM JSON policies (wildcard actions/resources, iam:PassRole escalation, public Principal, NotAction, secret/KMS scope), Docker Compose YAML (privileged mode, docker.sock mounts, host namespaces, dangerous capabilities, plaintext environment secrets, 0.0.0.0 DB ports, root users, mutable tags, runtime hardening), and Firewall/Security Groups (all-port ingress, internet-exposed SSH/RDP/DB ports, cleartext protocols, broad CIDRs, unrestricted egress).
+        </p>
+      </div>
+      <div class="fact-card">
+        <h3>What This Site Does Not Do</h3>
+        <p id="fact-unsupported">
+          This site does not connect to live AWS, OCI, Azure, GCP, or Docker daemon APIs, does not run active port scans or penetration tests against remote hosts, does not apply changes directly to production cloud accounts, and does not provide formal legal compliance certification.
+        </p>
+      </div>
+      <div class="fact-card">
+        <h3>Peer Interoperability &amp; Data Flow</h3>
+        <p id="fact-privacy">
+          Zero-key deterministic checks run strictly in your browser. When you use the optional AI Security Assistant below, your chat messages and the Airlock-redacted audit data read by the assistant are sent to the LLM provider you configure. Other Open Agentic Websites can call our read-only audit_snippet and lookup_rule actions via our public action bridge.
+        </p>
+      </div>
+    </section>
+
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask LeastPriv Desk</h2>
+      <p>Explain attack paths, inspect CIS/OWASP remediation rules, stage custom least-privilege patches, and sign hardened audit bundles with explicit confirmation.</p>
+      <p class="assistant-note">Your messages and the Airlock-redacted workspace data read by the assistant go to the LLM provider you choose in the settings below. You confirm every bundle sign-off before it happens.</p>
+      <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the zero-key workbench above directly.</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>LeastPriv Desk · Open Agentic Web Challenge (MVP Profile 0.3)</span>
+      <span>Public files: <a href="agent-manifest.json">agent-manifest.json</a> · <a href="leastpriv_desk.network.json">leastpriv_desk.network.json</a> · <a href="links.json">links.json</a></span>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "leastpriv_desk",
+      "front_man": "leastpriv_advisor",
+      "aliases": [
+        "leastpriv_desk",
+        "leastpriv_advisor"
+      ],
+      "url": "leastpriv_desk"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

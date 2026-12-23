@@ -1,0 +1,84 @@
+{
+  "brand": "LeastPriv Desk Assistant",
+  "networks": [
+    {
+      "name": "leastpriv_desk",
+      "front_man": "leastpriv_advisor",
+      "hocon": "./leastpriv_desk.network.json",
+      "description": "Audit Cloud IAM policies, Docker Compose files, and Firewall rules locally with Airlock secret redaction, stage least-privilege patches, and sign SHA-256 audit receipts.",
+      "tags": [
+        "agentified-website",
+        "cloud-security",
+        "devsecops",
+        "least-privilege"
+      ],
+      "sample_queries": [
+        "What critical risks did the deterministic audit find in the current workspace, and which sensitive items did the Airlock mask?",
+        "Explain rule IAM-004 and DOC-002 and why attackers target them.",
+        "Load the Docker Compose privileged preset and summarize its top risks.",
+        "Approve and sign the currently staged hardened bundle as prod-iam-v1 under reviewer Haechan.",
+        "Can you connect directly to my live AWS account and port-scan my OCI server IP?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only; exposes read-only audit_snippet and lookup_rule to calling peers via bridge."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "leastpriv_desk",
+    "front_man": "leastpriv_advisor",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#1d4ed8"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "leastpriv_desk",
+        "front_man": "leastpriv_advisor",
+        "aliases": [
+          "leastpriv_desk",
+          "leastpriv_advisor"
+        ],
+        "url": "leastpriv_desk"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_workspace_state",
+      "audit_snippet",
+      "lookup_rule",
+      "load_preset",
+      "stage_hardened_patch",
+      "approve_and_export_bundle"
+    ]
+  }
+}
