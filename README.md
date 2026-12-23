@@ -2,9 +2,14 @@
 
 **Browser-local Cloud IAM, Docker Compose, and Firewall security hardening workbench** built for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/) (Worldwide Agentic Web MVP Spec Profile 0.3).
 
-## What It Does
-- **Zero-Key Deterministic Auditor:** Evaluates **24 built-in CIS/OWASP least-privilege rules** across AWS/OCI IAM JSON policies, `docker-compose.yml` stacks, and Firewall/Security Group rules directly in the browser with no API key required.
-- **Browser-Local Privacy Airlock:** Automatically scrubs AWS 12-digit Account IDs, public IPv4 addresses (preserving `0.0.0.0/0`, `127.0.0.1`, and RFC1918 subnets needed for security checks), email addresses, and plaintext secrets/passwords *before* any AI agent tool reads your configuration.
+## What It Does (v0.2.0)
+- **Zero-Key Multi-Format Auditor:** Evaluates **37 built-in CIS/OWASP least-privilege rules** + **5 composite MITRE ATT&CK attack-chain checks** across:
+  - **IAM:** AWS IAM Policy JSON & **OCI IAM policy statements**
+  - **Containers:** Docker Compose YAML & **Dockerfiles**
+  - **Firewalls:** Simple SG JSON, **AWS EC2 `IpPermissions` JSON**, **OCI VCN Security List JSON**, and UFW/iptables text
+- **Browser-Local Privacy Airlock v2:** Scrubs AWS 12-digit Account IDs, **OCI OCIDs**, API/JWT keys, **DB connection URI passwords**, public IPv4/IPv6 (preserving `0.0.0.0/0`, `::/0`, `127.0.0.1`, RFC1918), emails, and plaintext secrets — with an automatic **leak-check verification** confirming zero raw values remain in redacted outputs.
+- **Native Patch & Industry Exports:** Preserves native AWS/OCI/Compose/Dockerfile output formats on auto-hardening, plus one-click **SARIF 2.1.0** (GitHub Code Scanning) and **Markdown** audit report export.
+- **Severity Filtering & Cross-Domain Correlation:** Filter findings by `ALL`/`CRIT`/`HIGH`/`MED`/`LOW` and inspect chained exploit paths.
 - **2-Agent Permission Split (Neuro SAN JSON):**
   - `leastpriv_advisor` (front agent): reads Airlock-redacted workspace state, runs stateless snippet audits, looks up CIS/OWASP rules, loads vulnerable presets, and stages hardened patch diffs.
   - `patch_release_guard` (specialist): isolated permission boundary for the irreversible `approve_and_export_bundle` action (checks `expectedVersion` and critical-regression guard, opens an explicit confirmation dialog, signs a Web Crypto SHA-256 audit receipt, and stores the full receipt digest privately in `sly_data`).

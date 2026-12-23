@@ -31,7 +31,7 @@ class SiteActions {
   static auditSnippetAction() {
     return {
       name: "audit_snippet",
-      description: "Run a read-only Airlock redaction and deterministic CIS/OWASP security audit on any IAM JSON policy, Docker Compose YAML, or Firewall rule snippet without changing the page. Returns risk score, findings, redaction summary, and a candidate hardened config.",
+      description: "Run a read-only Airlock v2 redaction and deterministic CIS/OWASP audit on AWS IAM JSON, OCI IAM policy text, Docker Compose YAML, Dockerfile, AWS EC2 IpPermissions, OCI VCN Security List, or UFW/iptables rules without changing the page. Returns detectedFormat, risk score, findings, attackChains, airlockVerified, and hardened config.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -58,7 +58,7 @@ class SiteActions {
   static lookupRuleAction() {
     return {
       name: "lookup_rule",
-      description: "Look up built-in CIS/OWASP hardening rules by rule ID (such as IAM-004, DOC-002, FW-002), domain (iam, docker, firewall), severity, or keyword. Changes nothing on the page.",
+      description: "Look up built-in CIS/OWASP hardening rules by rule ID (such as IAM-004, IAM-009, DOC-002, DOC-015, FW-002, FW-010), domain (iam, docker, firewall), severity, or keyword. Changes nothing on the page.",
       effect: "read",
       inputSchema: {
         type: "object",
@@ -67,7 +67,7 @@ class SiteActions {
           query: {
             type: "string",
             maxLength: 80,
-            description: "Rule ID, domain, severity, or keyword. Omit to list all 24 rules.",
+            description: "Rule ID, domain, severity, or keyword. Omit to list all 37 rules.",
           },
         },
       },

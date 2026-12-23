@@ -9,6 +9,7 @@ import { WorkspaceStore } from "./workspace-store.js";
 class WorkbenchPage {
   constructor() {
     this.store = new WorkspaceStore();
+    this.severityFilter = "ALL";
     this.bindEvents();
     this.render();
   }
@@ -50,13 +51,16 @@ class WorkbenchPage {
     return {
       ok: true,
       domain: res.domain,
+      detectedFormat: res.detectedFormat,
       airlockEnabled: res.airlockEnabled,
+      airlockVerified: res.airlockVerified,
       totalRedacted: res.totalRedacted,
       redactionSummary: res.redactionSummary,
       riskScore: res.riskScore,
       riskGrade: res.riskGrade,
       findingCount: res.findingCount,
       severityCounts: res.severityCounts,
+      attackChains: res.attackChains,
       findings: res.findings,
       hardenedScore: res.hardenedScore,
       hardenedFindingCount: res.hardenedFindingCount,
@@ -145,6 +149,8 @@ class WorkbenchPage {
     const runBtn = document.getElementById("run-audit-btn");
     const stageAutoBtn = document.getElementById("stage-auto-btn");
     const copyBtn = document.getElementById("copy-hardened-btn");
+    const sarifBtn = document.getElementById("export-sarif-btn");
+    const mdBtn = document.getElementById("export-md-btn");
     const approveForm = document.getElementById("approve-form");
     const downloadBtn = document.getElementById("download-latest-btn");
 
@@ -153,6 +159,16 @@ class WorkbenchPage {
       if (btn) {
         btn.addEventListener("click", () => {
           this.loadPreset(presetId);
+        });
+      }
+    }
+
+    for (const sev of ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"]) {
+      const btn = document.getElementById(`filter-${sev}`);
+      if (btn) {
+        btn.addEventListener("click", () => {
+          this.severityFilter = sev;
+          this.renderFindings();
         });
       }
     }
@@ -212,6 +228,30 @@ class WorkbenchPage {
       });
     }
 
+    if (sarifBtn) {
+      sarifBtn.addEventListener("click", () => {
+        const sarif = SecurityAuditor.toSarif(this.store.currentAudit);
+        if (!sarif) return;
+        this.triggerDownload(
+          `leastpriv-${this.store.domain}.sarif.json`,
+          JSON.stringify(sarif, null, 2),
+          "application/sarif+json"
+        );
+      });
+    }
+
+    if (mdBtn) {
+      mdBtn.addEventListener("click", () => {
+        const md = SecurityAuditor.toMarkdownReport(this.store.currentAudit);
+        if (!md) return;
+        this.triggerDownload(
+          `leastpriv-${this.store.domain}-report.md`,
+          md,
+          "text/markdown"
+        );
+      });
+    }
+
     if (approveForm) {
       approveForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -237,18 +277,27 @@ class WorkbenchPage {
     if (downloadBtn) {
       downloadBtn.addEventListener("click", () => {
         const receipt = this.store.latestReceipt;
-        if (!receipt || typeof Blob === "undefined" || typeof URL === "undefined") return;
-        const blob = new Blob([JSON.stringify(receipt, null, 2)], { type: "application/json" });
-        const href = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = href;
-        link.download = `${receipt.receiptId}-${receipt.bundleLabel.replace(/[^a-zA-Z0-9_-]+/g, "-")}.json`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        URL.revokeObjectURL(href);
+        if (!receipt) return;
+        this.triggerDownload(
+          `${receipt.receiptId}-${receipt.bundleLabel.replace(/[^a-zA-Z0-9_-]+/g, "-")}.json`,
+          JSON.stringify(receipt, null, 2),
+          "application/json"
+        );
       });
     }
+  }
+
+  triggerDownload(filename, content, mimeType) {
+    if (typeof Blob === "undefined" || typeof URL === "undefined") return;
+    const blob = new Blob([content], { type: mimeType });
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(href);
   }
 
   clearErrors() {
@@ -336,8 +385,11 @@ class WorkbenchPage {
     const list = document.getElementById("airlock-list");
 
     if (badge) {
-      badge.textContent = this.store.airlockEnabled ? "Active" : "Bypassed";
-      badge.className = this.store.airlockEnabled ? "badge badge-teal" : "badge badge-warn";
+      const verified = audit ? audit.airlockVerified !== false : true;
+      badge.textContent = this.store.airlockEnabled
+        ? (verified ? "Active · Verified" : "Active · Check Warning")
+        : "Bypassed";
+      badge.className = this.store.airlockEnabled && verified ? "badge badge-teal" : "badge badge-warn";
     }
     if (list) list.replaceChildren();
 
@@ -365,21 +417,49 @@ class WorkbenchPage {
     const audit = this.store.currentAudit;
     const summaryEl = document.getElementById("findings-summary");
     const listEl = document.getElementById("findings-list");
+    const formatBadge = document.getElementById("format-badge");
+    const chainsBox = document.getElementById("attack-chains-box");
+    const chainsCount = document.getElementById("attack-chains-count");
+    const chainsList = document.getElementById("attack-chains-list");
 
     const setCount = (id, n) => {
       const el = document.getElementById(id);
       if (el) el.textContent = String(n);
     };
 
+    for (const sev of ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"]) {
+      const btn = document.getElementById(`filter-${sev}`);
+      if (btn) {
+        const base = sev === "ALL" ? "sev-pill sev-filter" : `sev-pill sev-${sev.toLowerCase()} sev-filter`;
+        btn.className = this.severityFilter === sev ? `${base} active` : base;
+      }
+    }
+
     if (listEl) listEl.replaceChildren();
+    if (chainsList) chainsList.replaceChildren();
 
     if (!audit) {
       setCount("count-critical", 0);
       setCount("count-high", 0);
       setCount("count-medium", 0);
       setCount("count-low", 0);
+      if (formatBadge) formatBadge.textContent = this.store.domain;
+      if (chainsBox) chainsBox.hidden = true;
       if (summaryEl) summaryEl.textContent = this.store.lastAuditError || "Paste a configuration to audit.";
       return;
+    }
+
+    if (formatBadge) formatBadge.textContent = audit.detectedFormat || this.store.domain;
+
+    const chains = audit.attackChains || [];
+    if (chainsBox) chainsBox.hidden = chains.length === 0;
+    if (chainsCount) chainsCount.textContent = String(chains.length);
+    if (chainsList) {
+      for (const c of chains) {
+        const li = document.createElement("li");
+        li.textContent = `[${c.severity}] ${c.id}: ${c.title} (${c.mitre}) — via ${c.matchedRules.join(", ")}`;
+        chainsList.append(li);
+      }
     }
 
     setCount("count-critical", audit.severityCounts.CRITICAL || 0);
@@ -387,21 +467,27 @@ class WorkbenchPage {
     setCount("count-medium", audit.severityCounts.MEDIUM || 0);
     setCount("count-low", audit.severityCounts.LOW || 0);
 
+    const visibleFindings = this.severityFilter === "ALL"
+      ? audit.findings
+      : audit.findings.filter((f) => f.severity === this.severityFilter);
+
     if (summaryEl) {
       summaryEl.textContent = audit.findingCount === 0
         ? "Zero findings. Configuration meets all built-in least-privilege checks."
-        : `${audit.findingCount} deterministic finding(s) detected in ${this.store.domain.toUpperCase()} configuration.`;
+        : `Showing ${visibleFindings.length} of ${audit.findingCount} finding(s) in ${audit.detectedFormat}.`;
     }
 
     if (listEl) {
-      if (audit.findings.length === 0) {
+      if (visibleFindings.length === 0) {
         const li = document.createElement("li");
         li.className = "finding-item";
-        li.textContent = "All deterministic CIS/OWASP least-privilege checks passed.";
+        li.textContent = audit.findingCount === 0
+          ? "All deterministic CIS/OWASP least-privilege checks passed."
+          : `No ${this.severityFilter} findings in current audit.`;
         listEl.append(li);
         return;
       }
-      for (const f of audit.findings) {
+      for (const f of visibleFindings) {
         const li = document.createElement("li");
         li.className = "finding-item";
 

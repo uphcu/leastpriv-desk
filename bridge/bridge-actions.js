@@ -20,7 +20,7 @@ class BridgeActions {
   static auditSnippetAction() {
     return {
       name: "audit_snippet",
-      description: "Run a stateless, read-only Airlock redaction and deterministic CIS/OWASP security audit on an IAM JSON policy, Docker Compose YAML, or Firewall rule snippet. Returns risk score, findings, redaction summary, and a candidate hardened config.",
+      description: "Run a stateless, read-only Airlock v2 redaction and deterministic CIS/OWASP audit on AWS/OCI IAM, Docker Compose, Dockerfile, AWS EC2 IpPermissions, OCI VCN Security List, or UFW/iptables rules. Returns detectedFormat, risk score, findings, attackChains, airlockVerified, and a candidate hardened config.",
       effect: "read",
       availability: "bridge",
       callerOrigins: BridgeActions.EVERY_SITE,
@@ -56,13 +56,16 @@ class BridgeActions {
     return {
       ok: true,
       domain: res.domain,
+      detectedFormat: res.detectedFormat,
       airlockEnabled: res.airlockEnabled,
+      airlockVerified: res.airlockVerified,
       totalRedacted: res.totalRedacted,
       redactionSummary: res.redactionSummary,
       riskScore: res.riskScore,
       riskGrade: res.riskGrade,
       findingCount: res.findingCount,
       severityCounts: res.severityCounts,
+      attackChains: res.attackChains,
       findings: res.findings,
       hardenedScore: res.hardenedScore,
       hardenedFindingCount: res.hardenedFindingCount,
