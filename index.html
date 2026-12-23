@@ -72,28 +72,32 @@
           <label class="field-inline" for="domain-select">
             <span>Domain</span>
             <select id="domain-select">
-              <option value="iam">Cloud IAM Policy (JSON)</option>
-              <option value="docker">Docker Compose (YAML)</option>
-              <option value="firewall">Firewall / Security Group</option>
+              <option value="iam">IAM (AWS JSON / OCI Policy)</option>
+              <option value="docker">Container (Compose / Dockerfile)</option>
+              <option value="firewall">Firewall (SG / EC2 / OCI / UFW)</option>
             </select>
           </label>
         </div>
 
         <div class="preset-bar" aria-label="Demo presets">
           <span class="preset-caption">Presets:</span>
-          <button type="button" id="preset-aws_iam_overbroad" class="btn-chip" data-preset="aws_iam_overbroad">AWS IAM Over-Broad</button>
-          <button type="button" id="preset-docker_compose_prod_leak" class="btn-chip" data-preset="docker_compose_prod_leak">Docker Privileged + DB</button>
-          <button type="button" id="preset-cloud_firewall_exposed" class="btn-chip" data-preset="cloud_firewall_exposed">Security Group Exposed</button>
+          <button type="button" id="preset-aws_iam_overbroad" class="btn-chip" data-preset="aws_iam_overbroad">AWS IAM</button>
+          <button type="button" id="preset-oci_iam_policy_text" class="btn-chip" data-preset="oci_iam_policy_text">OCI IAM Policy</button>
+          <button type="button" id="preset-docker_compose_prod_leak" class="btn-chip" data-preset="docker_compose_prod_leak">Compose + DB</button>
           <button type="button" id="preset-oci_caddy_stack" class="btn-chip" data-preset="oci_caddy_stack">OCI Caddy + n8n</button>
+          <button type="button" id="preset-vulnerable_dockerfile" class="btn-chip" data-preset="vulnerable_dockerfile">Dockerfile</button>
+          <button type="button" id="preset-cloud_firewall_exposed" class="btn-chip" data-preset="cloud_firewall_exposed">SG JSON</button>
+          <button type="button" id="preset-aws_ec2_sg_ippermissions" class="btn-chip" data-preset="aws_ec2_sg_ippermissions">AWS EC2 SG</button>
+          <button type="button" id="preset-oci_vcn_security_list" class="btn-chip" data-preset="oci_vcn_security_list">OCI VCN List</button>
         </div>
 
         <label class="sr-only" for="config-input">Configuration text</label>
-        <textarea id="config-input" class="code-editor" rows="16" spellcheck="false" placeholder="Paste IAM policy JSON, docker-compose.yml, or Security Group JSON / UFW rules..."></textarea>
+        <textarea id="config-input" class="code-editor" rows="16" spellcheck="false" placeholder="Paste AWS/OCI IAM policy, docker-compose.yml, Dockerfile, AWS EC2 IpPermissions, OCI VCN Security List, or UFW/iptables rules..."></textarea>
 
         <div class="toolbar">
           <label class="checkbox-label" for="airlock-toggle">
             <input type="checkbox" id="airlock-toggle" checked>
-            <span><strong>Airlock Redaction</strong> (mask Account IDs, Public IPs, Secrets &amp; Emails before agents read)</span>
+            <span><strong>Airlock v2</strong> (mask Account IDs, OCI OCIDs, API/JWT keys, DB URI passwords, IPs &amp; emails)</span>
           </label>
           <button type="button" id="run-audit-btn" class="btn-primary">Run Local Audit</button>
         </div>
@@ -102,27 +106,36 @@
 
         <div class="airlock-box" aria-live="polite">
           <div class="airlock-head">
-            <strong>Privacy Airlock Monitor</strong>
-            <span id="airlock-badge" class="badge badge-teal">Active</span>
+            <strong>Privacy Airlock v2 Monitor</strong>
+            <span id="airlock-badge" class="badge badge-teal">Active · Verified</span>
           </div>
           <p id="airlock-summary" class="muted">No sensitive tokens detected yet.</p>
           <ul id="airlock-list" class="token-list"></ul>
         </div>
       </div>
 
-      <!-- Right pane: Findings, Staged Diff, Finalize -->
+      <!-- Right pane: Findings, Attack Chains, Staged Diff, Finalize -->
       <div class="panel">
         <div class="panel-head">
           <div>
-            <h3>2. Deterministic Findings &amp; Hardened Patch</h3>
+            <h3>2. Findings, Attack Chains &amp; Patch <span id="format-badge" class="format-badge">aws-iam-json</span></h3>
             <p class="muted" id="findings-summary">Loading audit...</p>
           </div>
-          <div class="sev-pills">
-            <span class="sev-pill sev-critical">CRIT <strong id="count-critical">0</strong></span>
-            <span class="sev-pill sev-high">HIGH <strong id="count-high">0</strong></span>
-            <span class="sev-pill sev-medium">MED <strong id="count-medium">0</strong></span>
-            <span class="sev-pill sev-low">LOW <strong id="count-low">0</strong></span>
+          <div class="sev-pills" role="group" aria-label="Filter findings by severity">
+            <button type="button" id="filter-ALL" class="sev-pill sev-filter active" data-sev="ALL">ALL</button>
+            <button type="button" id="filter-CRITICAL" class="sev-pill sev-critical sev-filter" data-sev="CRITICAL">CRIT <strong id="count-critical">0</strong></button>
+            <button type="button" id="filter-HIGH" class="sev-pill sev-high sev-filter" data-sev="HIGH">HIGH <strong id="count-high">0</strong></button>
+            <button type="button" id="filter-MEDIUM" class="sev-pill sev-medium sev-filter" data-sev="MEDIUM">MED <strong id="count-medium">0</strong></button>
+            <button type="button" id="filter-LOW" class="sev-pill sev-low sev-filter" data-sev="LOW">LOW <strong id="count-low">0</strong></button>
           </div>
+        </div>
+
+        <div id="attack-chains-box" class="chains-box" hidden>
+          <div class="chains-head">
+            <strong>Composite Attack Chains (<span id="attack-chains-count">0</span>)</strong>
+            <span class="muted">Correlated MITRE ATT&amp;CK paths</span>
+          </div>
+          <ul id="attack-chains-list" class="chains-list"></ul>
         </div>
 
         <ul id="findings-list" class="findings-list"></ul>
@@ -131,11 +144,13 @@
           <div class="diff-head">
             <div>
               <h4>Staged Hardened Patch (<span id="staged-patch-label">None</span>)</h4>
-              <p class="muted">Re-audited deterministically in your browser before release.</p>
+              <p class="muted">Preserves native AWS/OCI/Compose/Dockerfile format and re-audits in your browser.</p>
             </div>
             <div class="diff-actions">
-              <button type="button" id="stage-auto-btn" class="btn-secondary">Reset to Auto-Hardened</button>
+              <button type="button" id="stage-auto-btn" class="btn-secondary">Reset Auto</button>
               <button type="button" id="copy-hardened-btn" class="btn-secondary">Copy Patch</button>
+              <button type="button" id="export-sarif-btn" class="btn-secondary">SARIF 2.1.0</button>
+              <button type="button" id="export-md-btn" class="btn-secondary">Report .md</button>
             </div>
           </div>
           <pre id="diff-viewer" class="diff-viewer" aria-label="Unified hardening diff"></pre>
@@ -175,7 +190,7 @@
       <div class="fact-card">
         <h3>What LeastPriv Desk Checks</h3>
         <p id="fact-supported">
-          24 deterministic CIS/OWASP rules covering Cloud IAM JSON policies (wildcard actions/resources, iam:PassRole escalation, public Principal, NotAction, secret/KMS scope), Docker Compose YAML (privileged mode, docker.sock mounts, host namespaces, dangerous capabilities, plaintext environment secrets, 0.0.0.0 DB ports, root users, mutable tags, runtime hardening), and Firewall/Security Groups (all-port ingress, internet-exposed SSH/RDP/DB ports, cleartext protocols, broad CIDRs, unrestricted egress).
+          37 deterministic CIS/OWASP rules and 5 composite attack-chain checks covering AWS IAM JSON and OCI IAM policy statements, Docker Compose YAML and Dockerfiles, and Firewall rules (simple SG JSON, AWS EC2 IpPermissions, OCI VCN Security Lists, UFW, and iptables). Exports native hardened patches, SARIF 2.1.0, and Markdown reports.
         </p>
       </div>
       <div class="fact-card">
